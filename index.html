@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dziennik treningowy</title>
+<meta name="claude:search" content="Dziennik treningowy z kalendarzem miesiąca i planem Góra/Dół na cztery dni w tygodniu. Klikasz dzień, wpisujesz ciężar i powtórzenia każdej serii, wagę ciała i notatkę, a wpisy się zapisują. Obok każdego ćwiczenia widać wynik z poprzedniego razu i podpowiedź, kiedy dołożyć ciężar. Kolory dni jak talerze olimpijskie; to coś jak workout log albo gym tracker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: rzeczowy dziennik z siłowni, szybki w użyciu między seriami
+   IDEA: zeszyt treningowy + talerze olimpijskie (czerwony, niebieski, żółty, zielony)
+   PICTURE: kalendarz miesiąca z dniami w kolorach talerzy, obok karta dnia do wpisywania
+   COLOUR/TYPE: kreda i grafit, kolory talerzy jako jedyne akcenty; Oswald + Inter
+   LAYOUT: >980px kalendarz lewo (sticky), dzień prawo; telefon: kalendarz, potem dzień */
+:root{color-scheme:light dark;--bg:light-dark(#f2f0eb,#131417);--ink:light-dark(#17191c,#ecebe7);--mut:light-dark(#6b6a66,#9a9993);--card:light-dark(#fff,#1c1e22);--line:light-dark(#dcd8cf,#2d3036);--soft:light-dark(#ebe8e1,#24262b);
+--GA:#e0391c;--DA:#2563eb;--GB:#e3ad00;--DB:#1f9d55;--R:light-dark(#b9b5ab,#4a4d54)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:Oswald,Impact,sans-serif;font-weight:600;letter-spacing:.01em}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--DA);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(18px,3vw,40px) max(4vw,14px) 60px}
+.acc{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.lg{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--ink);color:var(--bg);padding:0 16px;font-weight:600}
+.lg.out{background:var(--soft);color:var(--ink)}
+header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:10px 20px;margin-bottom:18px}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0;text-wrap:balance}
+.st{font-size:13px;color:var(--mut);display:flex;align-items:center;gap:7px}
+.st i{width:9px;height:9px;border-radius:50%;background:var(--R);display:inline-block}
+.st.ok i{background:var(--DB)}.st.busy i{background:var(--GB)}.st.bad i{background:var(--GA)}
+.grid{display:grid;gap:22px}
+@media(min-width:980px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);align-items:start}.cal{position:sticky;top:16px}}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:clamp(14px,2vw,22px)}
+</style>
+<div class="wrap">
+<header>
+  <h1>Dziennik treningowy</h1>
+  <div class="acc"><div class="st busy" id="st"><i></i><span>Sprawdzanie logowania…</span></div><button class="lg" id="lg" hidden>Zaloguj przez Google</button></div>
+</header>
+
+<style>
+.mh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.mh h2{margin:0;font-size:28px;line-height:1.1;text-transform:capitalize}
+.nav{display:flex;gap:6px}
+.nav button{min-width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--soft);font-size:18px}
+.nav .td{font-size:14px;padding:0 12px}
+.wd,.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.wd span{font-size:13px;color:var(--mut);text-align:center;padding-bottom:4px}
+.day{position:relative;aspect-ratio:1/1.05;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:5px 6px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;min-height:44px}
+.day.out{opacity:.35}
+.day .n{font-family:Oswald,sans-serif;font-size:17px;line-height:1}
+.day .tg{font-size:11px;font-weight:600;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.day .pl{position:absolute;right:5px;top:5px;width:14px;height:14px;border-radius:50%;border:3px solid var(--c);background:transparent}
+.day.done .pl{background:var(--c)}
+.day.today{box-shadow:inset 0 0 0 2px var(--ink)}
+.day.sel{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.day.sel .tg{color:var(--bg)}
+@media(max-width:520px){.day .tg{font-size:10px}.day .pl{width:11px;height:11px;border-width:2px}}
+.leg{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-size:13px;color:var(--mut)}
+.leg b{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px}
+.stats div{background:var(--soft);border-radius:10px;padding:10px 12px}
+.stats .num{font-size:26px;line-height:1.1;display:block;white-space:nowrap}
+.stats small{font-size:13px;color:var(--mut)}
+.rec{margin-top:16px}
+.rec h3{font-size:18px;margin:0 0 6px}
+.rec table{width:100%;border-collapse:collapse;font-size:14px}
+.rec td{padding:6px 0;border-top:1px solid var(--line)}
+.rec td:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+</style>
+<div class="grid">
+<section class="box cal">
+  <div class="mh">
+    <h2 id="mt"></h2>
+    <div class="nav"><button id="pv" aria-label="Poprzedni miesiąc">‹</button><button class="td" id="tdb">Dziś</button><button id="nx" aria-label="Następny miesiąc">›</button></div>
+  </div>
+  <div class="wd"><span>Pn</span><span>Wt</span><span>Śr</span><span>Cz</span><span>Pt</span><span>So</span><span>Nd</span></div>
+  <div class="days" id="days"></div>
+  <div class="leg"><span><b style="background:var(--GA)"></b>Góra A</span><span><b style="background:var(--DA)"></b>Dół A</span><span><b style="background:var(--GB)"></b>Góra B</span><span><b style="background:var(--DB)"></b>Dół B</span><span>Pełne kółko = trening zapisany</span></div>
+  <div class="stats" id="stats"></div>
+  <div class="rec"><h3>Najlepsze wyniki</h3><table id="rec"></table></div>
+</section>
+
+<style>
+.dh{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.dh h2{margin:0;font-size:clamp(26px,3.4vw,34px);line-height:1.05}
+.dh select{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--soft);padding:0 12px;font-size:16px;font-weight:600}
+.bw{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px;font-size:14px;color:var(--mut)}
+.bw input{width:96px}
+input.f{height:44px;border-radius:9px;border:1px solid var(--line);background:var(--bg);padding:0 10px;font-size:16px;text-align:right;font-variant-numeric:tabular-nums;width:100%}
+.ex{border-top:1px solid var(--line);padding:14px 0}
+.ex:first-of-type{border-top:0}
+.eh{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.eh h3{margin:0;font-size:19px;line-height:1.2;font-weight:500}
+.eh .tgt{font-size:14px;color:var(--mut);white-space:nowrap}
+.prev{font-size:13px;color:var(--mut);margin:3px 0 8px}
+.sets{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:6px 8px;align-items:center;max-width:420px}
+.sets .h{font-size:12px;color:var(--mut);text-align:right}
+.sets .l{font-size:14px;color:var(--mut);white-space:nowrap;padding-right:4px}
+.add{margin-top:8px;height:36px;border-radius:8px;border:1px dashed var(--line);background:none;padding:0 12px;font-size:14px;color:var(--mut)}
+.up{margin-top:8px;font-size:14px;font-weight:600;color:var(--DB)}
+.rest{padding:30px 0;color:var(--mut)}
+textarea{width:100%;min-height:80px;border-radius:9px;border:1px solid var(--line);background:var(--bg);padding:10px;font-size:16px;resize:vertical}
+.bar{height:6px;border-radius:3px;background:var(--c);margin:-4px 0 14px;width:64px}
+</style>
+<section class="box" id="panel"></section>
+</div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, collection, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+// ===== WKLEJ TUTAJ SWÓJ firebaseConfig Z KONSOLI FIREBASE =====
+const firebaseConfig = {
+  apiKey: "AIzaSyAXhJWnJXiut-UQcWpPXRVKmxxW0OAduR4",
+  authDomain: "dziennik-treningowy-48486.firebaseapp.com",
+  projectId: "dziennik-treningowy-48486",
+  storageBucket: "dziennik-treningowy-48486.firebasestorage.app",
+  messagingSenderId: "246107651732",
+  appId: "1:246107651732:web:e358ef912cd18bf871fe81"
+};
+// ==============================================================
+
+const fbApp = initializeApp(firebaseConfig);
+const auth = getAuth(fbApp);
+const fdb = getFirestore(fbApp);
+{
+const P={
+GA:{n:"Góra A",t:"klata",ex:[["Wyciskanie leżąc (sztanga/maszyna)",4,4,6],["Wiosłowanie sztangą/hantlem",3,6,8],["Wyciskanie skośne hantli (ławka 30°)",3,8,10],["Ściąganie drążka wąsko",3,8,10],["Wznosy bokiem",3,12,15],["Triceps linka",3,10,12],["Biceps na ławce skośnej",3,10,12]]},
+DA:{n:"Dół A",t:"przysiad",ex:[["Przysiad ze sztangą",4,4,6],["Martwy ciąg rumuński",3,6,8],["Wykroki / przysiad bułgarski (na nogę)",3,8,10],["Uginanie nóg na maszynie",3,10,12],["Łydki",3,12,15],["Unoszenie nóg w zwisie",3,10,15]]},
+GB:{n:"Góra B",t:"plecy",ex:[["Podciąganie nachwytem",4,5,8],["Wyciskanie żołnierskie (OHP)",3,5,8],["Przyciąganie na maszynie",3,8,10],["Wyciskanie na płasko (hantle/maszyna)",3,8,10],["Face pull",3,12,15],["Modlitewnik",3,8,12],["Triceps nad głową (linka)",3,10,12]]},
+DB:{n:"Dół B",t:"martwy ciąg",ex:[["Martwy ciąg klasyczny",3,3,5],["Suwnica (leg press)",3,8,12],["Hip thrust",3,8,10],["Prostowanie nóg",3,12,15],["Hiperekstensje",3,10,15],["Ab wheel / plank",3,8,15]]},
+R:{n:"Odpoczynek",t:"",ex:[]}};
+const DEF={1:"GA",2:"DA",4:"GB",5:"DB"};
+const MAIN=["Wyciskanie leżąc (sztanga/maszyna)","Przysiad ze sztangą","Martwy ciąg klasyczny","Wyciskanie żołnierskie (OHP)","Podciąganie nachwytem","Wiosłowanie sztangą/hantlem"];
+const MON=["styczeń","luty","marzec","kwiecień","maj","czerwiec","lipiec","sierpień","wrzesień","październik","listopad","grudzień"];
+const MONG=["stycznia","lutego","marca","kwietnia","maja","czerwca","lipca","sierpnia","września","października","listopada","grudnia"];
+const DOW=["niedziela","poniedziałek","wtorek","środa","czwartek","piątek","sobota"];
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad=n=>String(n).padStart(2,"0");
+const ymd=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const parse=k=>{const[a,b,c]=k.split("-").map(Number);return new Date(a,b-1,c)};
+const today=ymd(new Date());
+let logs={},sel=today,view=new Date(),ready=false,uid=null,unsub=null;
+view.setDate(1);
+const planOf=k=>logs[k]?.plan||DEF[parse(k).getDay()]||"R";
+const hasData=l=>!!l&&Object.values(l.sets||{}).some(a=>a.some(s=>s&&(s.k!==""&&s.k!=null||s.r!==""&&s.r!=null)));
+const num=v=>v===""||v==null?null:Number(String(v).replace(",","."));
+
+function status(cls,txt){const s=$("st");s.className="st "+cls;s.lastElementChild.textContent=txt}
+
+function renderCal(){
+  $("mt").textContent=MON[view.getMonth()]+" "+view.getFullYear();
+  const first=new Date(view.getFullYear(),view.getMonth(),1);
+  const start=new Date(first);start.setDate(1-((first.getDay()+6)%7));
+  let h="";
+  for(let i=0;i<42;i++){
+    const d=new Date(start);d.setDate(start.getDate()+i);
+    if(i>=35&&d.getMonth()!==view.getMonth())break;
+    const k=ymd(d),p=planOf(k),done=hasData(logs[k]);
+    h+=`<button class="day${d.getMonth()!==view.getMonth()?" out":""}${k===today?" today":""}${k===sel?" sel":""}${done?" done":""}" data-k="${k}" style="--c:var(--${p})" aria-label="${d.getDate()} ${MONG[d.getMonth()]}, ${P[p].n}"><span class="n">${d.getDate()}</span>${p!=="R"?`<span class="pl"></span><span class="tg">${P[p].n}</span>`:""}</button>`;
+  }
+  $("days").innerHTML=h;renderStats();
+}
+
+function renderStats(){
+  const y=view.getFullYear(),m=view.getMonth();
+  const cnt=Object.keys(logs).filter(k=>{const d=parse(k);return d.getFullYear()===y&&d.getMonth()===m&&hasData(logs[k])}).length;
+  const avg=(from,to)=>{const v=Object.keys(logs).filter(k=>k>=from&&k<=to).map(k=>num(logs[k].bw)).filter(x=>x>0);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
+  const t=new Date(),mon=new Date(t);mon.setDate(t.getDate()-((t.getDay()+6)%7));
+  const pm=new Date(mon);pm.setDate(mon.getDate()-7);const ps=new Date(mon);ps.setDate(mon.getDate()-1);
+  const a1=avg(ymd(mon),today),a0=avg(ymd(pm),ymd(ps));
+  const diff=a1!=null&&a0!=null?(a1-a0):null;
+  $("stats").innerHTML=`<div><span class="num">${cnt}</span><small>treningów w tym miesiącu</small></div>
+  <div><span class="num">${a1!=null?a1.toFixed(1).replace(".",",")+" kg":"–"}</span><small>średnia waga, ten tydzień</small></div>
+  <div><span class="num">${diff!=null?(diff>0?"+":"")+diff.toFixed(1).replace(".",",")+" kg":"–"}</span><small>zmiana do zeszłego tygodnia</small></div>`;
+  let r="";
+  for(const n of MAIN){
+    let best=null;
+    for(const k in logs){for(const s of (logs[k].sets?.[n]||[])){const kg=num(s?.k),rp=num(s?.r);if(rp>0&&(best==null||(kg||0)>(best.k||0)||((kg||0)===(best.k||0)&&rp>best.r)))best={k:kg||0,r:rp}}}
+    r+=`<tr><td>${esc(n)}</td><td>${best?esc(String(best.k).replace(".",","))+" kg × "+esc(best.r):"–"}</td></tr>`;
+  }
+  $("rec").innerHTML=r;
+}
+
+function prevOf(name){
+  const ks=Object.keys(logs).filter(k=>k<sel).sort().reverse();
+  for(const k of ks){const a=(logs[k].sets?.[name]||[]).filter(s=>s&&num(s.r)>0);if(a.length)return{k,a}}
+  return null;
+}
+
+function upHint(ex,arr){
+  const[,s,,hi]=ex;const f=arr.slice(0,s);
+  if(f.length<s||f.some(x=>!x||num(x.r)==null))return"";
+  return f.every(x=>num(x.r)>=hi)?`<div class="up">Wszystkie serie na górze zakresu – następnym razem dołóż 2,5 kg</div>`:"";
+}
+
+function renderPanel(){
+  const d=parse(sel),p=planOf(sel),l=logs[sel]||{};
+  const opts=Object.keys(P).map(id=>`<option value="${id}"${id===p?" selected":""}>${P[id].n}</option>`).join("");
+  let h=`<div class="dh"><h2>${DOW[d.getDay()]}, ${d.getDate()} ${MONG[d.getMonth()]}</h2><select id="plan" aria-label="Rodzaj treningu"${ready?"":" disabled"}>${opts}</select></div>
+  <div class="bar" style="--c:var(--${p})"></div>
+  <label class="bw">Waga ciała rano <input class="f" id="bw" inputmode="decimal" placeholder="kg" value="${esc(l.bw)}"${ready?"":" disabled"}> kg</label>`;
+  if(p==="R")h+=`<div class="rest">Dzień odpoczynku. Jeśli trenujesz dziś, wybierz rodzaj treningu z listy powyżej.</div>`;
+  P[p].ex.forEach((ex,i)=>{
+    const[n,s,lo,hi]=ex,arr=l.sets?.[n]||[],cnt=Math.max(s,arr.length),pr=prevOf(n);
+    h+=`<div class="ex" data-i="${i}"><div class="eh"><h3>${esc(n)}</h3><span class="tgt">${s} × ${lo}–${hi}</span></div>
+    <div class="prev">${pr?"Ostatnio ("+pr.k.slice(8)+"."+pr.k.slice(5,7)+"): "+pr.a.map(x=>esc(x.k||0)+"×"+esc(x.r)).join(", "):"Brak poprzedniego wpisu"}</div>
+    <div class="sets"><span></span><span class="h">kg</span><span class="h">powt.</span>`;
+    for(let j=0;j<cnt;j++){const x=arr[j]||{},q=pr?.a[j];
+      h+=`<span class="l">Seria ${j+1}</span><input class="f" inputmode="decimal" data-n="${i}" data-j="${j}" data-f="k" value="${esc(x.k)}" placeholder="${q?esc(q.k||""):""}"${ready?"":" disabled"}><input class="f" inputmode="numeric" data-n="${i}" data-j="${j}" data-f="r" value="${esc(x.r)}" placeholder="${q?esc(q.r):""}"${ready?"":" disabled"}>`}
+    h+=`</div><button class="add" data-add="${i}"${ready?"":" disabled"}>+ seria</button><div class="hint">${upHint(ex,arr)}</div></div>`;
+  });
+  h+=`<label style="display:block;margin-top:12px;font-size:14px;color:var(--mut)">Notatka<textarea id="note"${ready?"":" disabled"} placeholder="Samopoczucie, technika, co poprawić…">${esc(l.note)}</textarea></label>`;
+  $("panel").innerHTML=h;
+}
+
+function cur(){const l=logs[sel]?JSON.parse(JSON.stringify(logs[sel])):{date:sel,sets:{}};l.date=sel;l.sets=l.sets||{};if(!l.plan)l.plan=planOf(sel);return l}
+
+let timers={},writing={},again={},dirty={};
+function save(k){dirty[k]=true;clearTimeout(timers[k]);status("busy","Zapisywanie…");timers[k]=setTimeout(()=>flush(k),700)}
+async function flush(k){
+  if(writing[k]){again[k]=true;return}
+  writing[k]=true;
+  try{
+    if(!uid)throw new Error("niezalogowany");
+    await setDoc(doc(fdb,"users",uid,"workouts",k),logs[k]);
+    status("ok","Zapisano");
+  }catch(e){status("bad","Nie udało się zapisać – spróbuj jeszcze raz")}
+  writing[k]=false;
+  if(again[k]){again[k]=false;flush(k)}else dirty[k]=false;
+}
+
+$("panel").addEventListener("input",e=>{
+  const t=e.target,l=cur(),p=l.plan;
+  if(t.id==="bw")l.bw=t.value;
+  else if(t.id==="note")l.note=t.value;
+  else if(t.dataset.f){const ex=P[p].ex[+t.dataset.n],a=l.sets[ex[0]]=l.sets[ex[0]]||[];const j=+t.dataset.j;while(a.length<=j)a.push({k:"",r:""});a[j]={...a[j],[t.dataset.f]:t.value};
+    logs[sel]=l;t.closest(".ex").querySelector(".hint").innerHTML=upHint(ex,a);}
+  else return;
+  logs[sel]=l;save(sel);renderCal();
+});
+$("panel").addEventListener("change",e=>{if(e.target.id==="plan"){const l=cur();l.plan=e.target.value;logs[sel]=l;save(sel);renderCal();renderPanel()}});
+$("panel").addEventListener("click",e=>{const b=e.target.closest("[data-add]");if(!b)return;const l=cur(),ex=P[l.plan].ex[+b.dataset.add],a=l.sets[ex[0]]=l.sets[ex[0]]||[];while(a.length<ex[1])a.push({k:"",r:""});a.push({k:"",r:""});logs[sel]=l;save(sel);renderPanel()});
+$("days").addEventListener("click",e=>{const b=e.target.closest(".day");if(!b)return;sel=b.dataset.k;const d=parse(sel);if(d.getMonth()!==view.getMonth()){view=new Date(d.getFullYear(),d.getMonth(),1)}renderCal();renderPanel();if(innerWidth<980)$("panel").scrollIntoView({behavior:"smooth",block:"start"})});
+$("pv").onclick=()=>{view=new Date(view.getFullYear(),view.getMonth()-1,1);renderCal()};
+$("nx").onclick=()=>{view=new Date(view.getFullYear(),view.getMonth()+1,1);renderCal()};
+$("tdb").onclick=()=>{view=new Date();view.setDate(1);sel=today;renderCal();renderPanel()};
+
+const lg=$("lg");
+lg.onclick=async()=>{
+  if(uid){await signOut(auth);return}
+  const prov=new GoogleAuthProvider();
+  try{await signInWithPopup(auth,prov)}
+  catch(e){if(e.code==="auth/popup-blocked"||e.code==="auth/operation-not-supported-in-this-environment")await signInWithRedirect(auth,prov);
+    else if(e.code!=="auth/popup-closed-by-user"&&e.code!=="auth/cancelled-popup-request")status("bad","Logowanie nie wyszło: "+e.code)}
+};
+
+onAuthStateChanged(auth,u=>{
+  if(unsub){unsub();unsub=null}
+  lg.hidden=false;
+  if(!u){
+    uid=null;logs={};ready=false;
+    lg.textContent="Zaloguj przez Google";lg.classList.remove("out");
+    status("bad","Zaloguj się, żeby wpisywać treningi");
+    renderCal();renderPanel();return;
+  }
+  uid=u.uid;
+  lg.textContent="Wyloguj";lg.classList.add("out");
+  status("busy","Wczytywanie wpisów…");
+  unsub=onSnapshot(collection(fdb,"users",uid,"workouts"),snap=>{
+    const fresh={};
+    snap.docs.forEach(d=>{fresh[d.id]=JSON.parse(JSON.stringify(d.data()))});
+    for(const k in logs)if(dirty[k]||writing[k])fresh[k]=logs[k];
+    const selChanged=JSON.stringify(fresh[sel])!==JSON.stringify(logs[sel]);
+    logs=fresh;
+    if(!ready){ready=true;status("ok","Zalogowano: "+(u.email||"konto Google"));renderCal();renderPanel();return}
+    renderCal();
+    if(selChanged&&!$("panel").contains(document.activeElement))renderPanel();
+  },err=>{status("bad","Brak dostępu do bazy – sprawdź reguły Firestore ("+err.code+")")});
+});
+
+renderCal();renderPanel();
+}
+</script>
+</body>
+</html>
